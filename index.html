@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robin's Bakery - Peravoor</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f4a261">
+<style>
+body { font-family: 'Segoe UI', Tahoma, sans-serif; margin:0; padding:20px; background:#fff8f0; color:#333; }
+header { display:flex; align-items:center; justify-content:center; padding:25px; border-radius:16px; background:linear-gradient(90deg,#f4a261,#e76f51); color:white; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
+header h1 { margin:0; font-size:28px; letter-spacing:1px; }
+header h1 .bakery-name { color:#ffe066; }
+
+h2 { margin-top:20px; color:#6d6875; font-weight:600; }
+#searchBar { width:100%; padding:10px; margin-bottom:15px; border-radius:10px; border:1px solid #ccc; font-size:14px; }
+
+.menu-container {
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #e76f51 #fff8f0;
+}
+.menu-container::-webkit-scrollbar { height: 8px; }
+.menu-container::-webkit-scrollbar-thumb { background: #e76f51; border-radius: 4px; }
+.menu-container::-webkit-scrollbar-track { background: #fff8f0; }
+
+.menu .card {
+  display: inline-block;
+  vertical-align: top;
+  width: 180px;
+  margin-right: 12px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  text-align: center;
+  transition:0.3s;
+}
+.menu .card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.12); }
+.card img { border-radius:12px; width:100%; height:100px; object-fit:cover; }
+.card h3 { margin:6px 0 4px; font-size:16px; color:#264653; }
+.card p { margin:2px 0; font-size:13px; color:#6d6875; }
+.card strong { color:#e76f51; }
+
+button { margin-top:6px; padding:8px 14px; border-radius:10px; border:none; cursor:pointer; transition:0.2s; font-weight:600; font-size:13px; }
+button.add-btn { background:#2a9d8f; color:white; }
+button.add-btn.disabled { background:#ccc; cursor:not-allowed; }
+button.remove-btn { background:#e76f51; color:white; }
+
+#cart, #receipt, #adminPanel, #otpSection, #offers { margin-top:25px; padding:20px; border:2px solid #f1e3dd; border-radius:16px; background:#fff; box-shadow:0 4px 12px rgba(0,0,0,0.05); }
+input, textarea { width:100%; margin:5px 0; padding:10px; border:1px solid #ccc; border-radius:8px; font-size:14px; }
+.error-msg { color:red; font-size:0.75em; margin-top:2px; }
+#adminPanel { display:none; }
+#placeOrder { background:#f4a261; color:white; font-size:15px; border-radius:10px; }
+#confirmOtpBtn { background:#2a9d8f; color:white; border-radius:10px; }
+#offers { background:#fdf1e6; border-color:#f4a261; }
+#offers h3 { margin-bottom:10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="bakery-name">Robin's Bakery</span> - Peravoor</h1>
+</header>
+
+<div id="offers">
+  <h3>Latest Offers / Messages</h3>
+  <ul id="offersList"></ul>
+</div>
+
+<h2>Menu</h2>
+<input type="text" id="searchBar" placeholder="Search for items...">
+<div class="menu-container">
+  <div class="menu" id="foodMenu"></div>
+</div>
+
+<div id="cart">
+<h2>Your Cart</h2>
+<ul id="cartList"></ul>
+<p><strong>Total: ₹<span id="total">0</span></strong></p>
+<input id="name" placeholder="Your Name">
+<div id="nameError" class="error-msg"></div>
+<input id="phone" placeholder="Phone">
+<div id="phoneError" class="error-msg"></div>
+<input id="address" placeholder="Address">
+<div id="addressError" class="error-msg"></div>
+<p><strong>Payment: Cash on Delivery</strong></p>
+<button id="placeOrder">Place Order</button>
+</div>
+
+<div id="otpSection" style="display:none;">
+<h2>Enter OTP</h2>
+<input id="otpInput" placeholder="Enter OTP">
+<button id="confirmOtpBtn">Confirm</button>
+<div id="otpError" class="error-msg"></div>
+</div>
+
+<div id="receipt" style="display:none;">
+<h2>Receipt</h2>
+<ul id="receiptList"></ul>
+<p><strong>Total: ₹<span id="receiptTotal">0</span></strong></p>
+</div>
+
+<div id="adminPanel">
+<h2>Admin Panel</h2>
+<input id="dishName" placeholder="Item Name">
+<input id="dishDesc" placeholder="Description">
+<input id="dishPrice" type="number" placeholder="Price">
+<input id="dishImage" placeholder="Image URL">
+<textarea id="offerMessage" placeholder="New Offer / Message to Customers"></textarea>
+<button id="addDishBtn">Add / Update Item</button>
+<button id="addOfferBtn">Add Offer / Message</button>
+<h3>Existing Menu (Descending Order)</h3>
+<ul id="adminMenuList"></ul>
+</div>
+
+<script>
+// Menu & offers storage
+let foodMenu = JSON.parse(localStorage.getItem('foodMenu')) || [
+  {name:"Chocolate Cake", desc:"Rich chocolate flavor", price:250, image:"https://via.placeholder.com/200"},
+  {name:"Veg Sandwich", desc:"Fresh veggie sandwich", price:80, image:"https://via.placeholder.com/200"},
+  {name:"Croissant", desc:"Buttery croissant", price:50, image:"https://via.placeholder.com/200"},
+  {name:"Blueberry Muffin", desc:"Sweet blueberry muffin", price:60, image:"https://via.placeholder.com/200"},
+  {name:"Cinnamon Roll", desc:"Warm cinnamon roll", price:70, image:"https://via.placeholder.com/200"}
+];
+let offers = JSON.parse(localStorage.getItem('offers')) || [];
+let cart = [], currentOtp = null;
+
+// Admin access
+if(new URLSearchParams(window.location.search).get('admin')==='1234'){ document.getElementById('adminPanel').style.display='block'; }
+
+// Render menu
+function renderMenu(filter=''){
+  const container=document.getElementById('foodMenu');
+  container.innerHTML='';
+  let filtered = foodMenu.filter(i=>i.name.toLowerCase().includes(filter.toLowerCase()));
+  filtered.forEach(item=>{
+    const div=document.createElement('div'); div.className='card';
+    div.innerHTML=`<img src="${item.image}" alt="${item.name}">
+      <h3>${item.name}</h3>
+      <p>${item.desc}</p>
+      <p><strong>₹${item.price}</strong></p>
+      <button class="add-btn">Add</button>`;
+    container.appendChild(div);
+    div.querySelector('button.add-btn').addEventListener('click',()=>{
+      cart.push({...item, quantity:1});
+      renderCart();
+    });
+  });
+}
+renderMenu();
+
+// Search bar
+document.getElementById('searchBar').addEventListener('input',(e)=>{
+  renderMenu(e.target.value);
+});
+
+// Render cart
+function renderCart(){
+  const list=document.getElementById('cartList'); list.innerHTML=''; let total=0;
+  cart.forEach((i,idx)=>{
+    const li=document.createElement('li');
+    li.innerHTML=`${i.name} x${i.quantity} - ₹${i.price*i.quantity} 
+      <button class="remove-btn" onclick="removeItem(${idx})">Remove</button>`;
+    list.appendChild(li);
+    total+=i.price*i.quantity;
+  });
+  document.getElementById('total').innerText=total;
+}
+function removeItem(idx){ cart.splice(idx,1); renderCart(); }
+
+// OTP ordering
+document.getElementById('placeOrder').addEventListener('click',()=>{
+  const name=document.getElementById('name').value.trim();
+  const phone=document.getElementById('phone').value.trim();
+  const address=document.getElementById('address').value.trim();
+  let valid=true;
+  if(name.length<2){document.getElementById('nameError').innerText="Enter valid name"; valid=false;} else document.getElementById('nameError').innerText="";
+  if(!/^[0-9]{10}$/.test(phone)){document.getElementById('phoneError').innerText="Enter valid 10-digit number"; valid=false;} else document.getElementById('phoneError').innerText="";
+  if(address.length<5){document.getElementById('addressError').innerText="Enter valid address"; valid=false;} else document.getElementById('addressError').innerText="";
+  if(!valid||cart.length===0) return;
+  currentOtp=Math.floor(1000+Math.random()*9000); alert("Your OTP: "+currentOtp);
+  document.getElementById('otpSection').style.display='block';
+});
+
+document.getElementById('confirmOtpBtn').addEventListener('click',()=>{
+  const otp=document.getElementById('otpInput').value.trim();
+  if(otp!==String(currentOtp)){document.getElementById('otpError').innerText="Incorrect OTP"; return;}
+  document.getElementById('otpError').innerText="";
+  document.getElementById('otpSection').style.display='none';
+  const receiptList=document.getElementById('receiptList'); receiptList.innerHTML=''; let total=0;
+  cart.forEach(i=>{
+    const li=document.createElement('li');
+    li.innerText=`${i.name} x${i.quantity} - ₹${i.price*i.quantity}`;
+    receiptList.appendChild(li); total+=i.price*i.quantity;
+  });
+  document.getElementById('receiptTotal').innerText=total;
+  document.getElementById('receipt').style.display='block';
+  cart=[]; renderCart();
+});
+
+// Admin add/update item
+document.getElementById('addDishBtn').addEventListener('click',()=>{
+  const name=document.getElementById('dishName').value.trim();
+  const desc=document.getElementById('dishDesc').value.trim();
+  const price=parseInt(document.getElementById('dishPrice').value);
+  const image=document.getElementById('dishImage').value.trim() || "https://via.placeholder.com/200";
+  if(!name||!price) return;
+  const existing=foodMenu.find(i=>i.name===name);
+  if(existing){ existing.desc=desc; existing.price=price; existing.image=image; }
+  else{ foodMenu.push({name,desc,price,image}); }
+  foodMenu.sort((a,b)=>b.name.localeCompare(a.name));
+  localStorage.setItem('foodMenu', JSON.stringify(foodMenu));
+  renderMenu();
+  renderAdminList();
+  document.getElementById('dishName').value=''; document.getElementById('dishDesc').value=''; document.getElementById('dishPrice').value=''; document.getElementById('dishImage').value='';
+});
+
+// Admin add offer
+document.getElementById('addOfferBtn').addEventListener('click',()=>{
+  const msg=document.getElementById('offerMessage').value.trim();
+  if(!msg) return;
+  offers.unshift(msg);
+  localStorage.setItem('offers', JSON.stringify(offers));
+  renderOffers();
+  document.getElementById('offerMessage').value='';
+});
+
+// Admin menu list
+function renderAdminList(){
+  const list=document.getElementById('adminMenuList'); list.innerHTML='';
+  foodMenu.forEach(i=>{
+    const li=document.createElement('li'); li.innerText=`${i.name} - ₹${i.price}`;
+    list.appendChild(li);
+  });
+}
+renderAdminList();
+
+// Render offers/messages
+function renderOffers(){
+  const list=document.getElementById('offersList'); list.innerHTML='';
+  offers.forEach(msg=>{
+    const li=document.createElement('li'); li.innerText=msg;
+    list.appendChild(li);
+  });
+}
+renderOffers();
+
+// Service worker registration
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('service-worker.js').then(()=>console.log('SW registered')).catch(err=>console.log('SW failed',err)); }
+</script>
+</body>
+</html>
